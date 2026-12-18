@@ -1,7 +1,7 @@
 {
   "name": "usage-control",
   "displayName": "Usage-Control",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Live plan-limit meter above the Claude Code prompt: how much of the 5-hour and weekly limits is used and when each resets. /limits opens a larger view. Adapted from prompt-cache-control (claude-code-templates).",
   "author": {
     "name": "DaimAdnan5",

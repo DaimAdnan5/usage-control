@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
-import { crossed, fmtLeft, levelColor, limitsOf, summary, warnPercent } from '../hooks/limits.ts'
+import { ageNote, asReading, crossed, fmtLeft, levelColor, limitsOf, summary, warnPercent } from '../hooks/limits.ts'
 import type { Window } from '../hooks/limits.ts'
 
 const HOUR = 3_600_000
@@ -29,7 +29,12 @@ test('countdown, colours, thresholds', () => {
   expect(warnPercent(0)).toBe(80)
 })
 
-function fakeEngine(on: On, start: Window[], toasts: string[], statuses: (string | undefined)[] = []) {
+function fakeEngine(on: On, start: Window[], toasts: string[], statuses: (string | undefined)[] = [], store: Record<string, unknown> = {}) {
+  on('store.get', (_, e) => ({ value: store[e.key] }) as never)
+  on('store.set', (_, e) => {
+    store[e.key] = e.value
+    return { value: undefined } as never
+  })
   on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits: start } }) as never)
   on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
   on('session.measure', (_, e) => ({ changed: e.changed }))
@@ -74,17 +79,38 @@ test('the band shows both limits on every surface, then follows a measurement', 
   expect(toasts[0]).toContain('5-hour 82%')
 })
 
-test('no reading: the band leaves the row alone, and the first one is no crossing', { options: { status: true } }, async ($, on) => {
+test('no reading: the band shows placeholders, and the first one is no crossing', { options: { status: true } }, async ($, on) => {
   const toasts: string[] = []
   const statuses: (string | undefined)[] = []
   fakeEngine(on, [], toasts, statuses)
   await $.session.start(START)
   const ui = await $.ui.mount({ ...BAND, surface: 'vscode' })
-  expect(await ui.find({ type: 'Text', text: /%/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /5-hour --%.*Weekly --%.*waiting/ })).toBeDefined()
   await ui.unmount()
   await $.session.measure({ context: {}, rateLimits: plan(90, 97), changed: ['rateLimits'] } as never)
   expect(toasts).toEqual([])
   expect(statuses.at(-1)).toContain('Weekly 97%')
+})
+
+test('a new session shows the last stored reading at once, and saves newer ones', async ($, on) => {
+  const store: Record<string, unknown> = { reading: { at: Date.now() - 3 * HOUR, windows: plan(33, 44) } }
+  fakeEngine(on, [], [], [], store)
+  await $.session.start(START)
+  let ui = await $.ui.mount({ ...BAND, surface: 'vscode' })
+  expect(await ui.find({ type: 'Text', text: /^33%$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /as of 3h/ })).toBeDefined()
+  await ui.unmount()
+  await $.session.measure({ context: {}, rateLimits: plan(35, 45), changed: ['rateLimits'] } as never)
+  expect(asReading(store.reading)?.windows[1]?.percentUsed).toBe(35)
+  ui = await $.ui.mount({ ...BAND, surface: 'vscode' })
+  expect(await ui.find({ type: 'Text', text: /^35%$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /as of/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a malformed stored value is ignored; a fresh reading has no age note', () => {
+  for (const bad of [undefined, null, 'x', {}, { at: 1, windows: [] }, { at: 1, windows: [{}] }]) expect(asReading(bad)).toBeUndefined()
+  expect(ageNote(0, 60_000)).toBeUndefined()
 })
 
 test('the /limits pane draws on every surface', async ($, on) => {

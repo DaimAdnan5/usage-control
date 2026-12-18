@@ -27,9 +27,9 @@ Then start a new session, or reload the window in VS Code. Needs a Claude subscr
 
 ## Use
 
-The row appears once Claude has reported your limits, usually with the first reply. `/limits` opens a larger view; `/limits stop` closes it.
+The row is always there. A new session starts with the last reading (marked "as of ... ago" when it is over ten minutes old) and updates with each reply; before the very first reading it shows `--%`. `/limits` opens a larger view; `/limits stop` closes it.
 
-The figures come from Claude Code itself and refresh with each reply, so use in another session or device appears after the next reply in this one. Claude has no calendar-day limit; the short window is 5 hours. An API key or cloud provider reports no limits, and the row stays hidden. The plugin makes no network requests and reads no files.
+The figures come from Claude Code itself. Open sessions on the same machine share the newest reading within 30 seconds; use on another device appears after the next reply here. Claude has no calendar-day limit; the short window is 5 hours. An API key or cloud provider reports no limits, so the row stays at `--%`; set `band` to false to hide it. The plugin makes no network requests; it keeps only the last reading, in its own Claude Code store.
 
 ## Options
 
