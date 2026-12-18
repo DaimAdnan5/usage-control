@@ -1,0 +1,45 @@
+{
+  "name": "usage-control",
+  "displayName": "Usage-Control",
+  "version": "0.2.0",
+  "description": "Live plan-limit meter above the Claude Code prompt: how much of the 5-hour and weekly limits is used and when each resets. /limits opens a larger view. Adapted from prompt-cache-control (claude-code-templates).",
+  "author": {
+    "name": "DaimAdnan5",
+    "url": "https://github.com/DaimAdnan5"
+  },
+  "repository": "https://github.com/DaimAdnan5/usage-control",
+  "license": "MIT",
+  "keywords": [
+    "mod",
+    "function-hooks",
+    "observability",
+    "rate-limits",
+    "usage"
+  ],
+  "userConfig": {
+    "warnPercent": {
+      "type": "number",
+      "title": "Warn at (%)",
+      "description": "Percent used at which a limit turns yellow and a toast appears (red and a second toast at 95)",
+      "default": 80
+    },
+    "band": {
+      "type": "boolean",
+      "title": "Band above the prompt",
+      "description": "Show the limits as a row above the prompt",
+      "default": true
+    },
+    "status": {
+      "type": "boolean",
+      "title": "Status line entry",
+      "description": "Also pin the limits under the prompt",
+      "default": false
+    },
+    "toast": {
+      "type": "boolean",
+      "title": "Toast near a limit",
+      "description": "Toast once when a limit passes the warning percent and once at 95%",
+      "default": true
+    }
+  }
+}

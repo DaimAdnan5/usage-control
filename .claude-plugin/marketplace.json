@@ -1,0 +1,6 @@
+{
+  "name": "usage-control",
+  "owner": { "name": "DaimAdnan5" },
+  "description": "Live 5-hour and weekly plan limits above the Claude Code prompt",
+  "plugins": [{ "name": "usage-control", "source": "./" }]
+}
