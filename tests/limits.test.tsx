@@ -30,10 +30,10 @@ test('countdown, colours, thresholds', () => {
 })
 
 function fakeEngine(on: On, start: Window[], toasts: string[], statuses: (string | undefined)[] = [], store: Record<string, unknown> = {}) {
-  on('store.get', (_, e) => ({ value: store[e.key] }) as never)
+  on('store.get', (_, e) => ({ value: store[e.key], version: 1 }) as never)
   on('store.set', (_, e) => {
     store[e.key] = e.value
-    return { value: undefined } as never
+    return { value: { isSet: true, version: 2 } } as never
   })
   on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits: start } }) as never)
   on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
@@ -125,4 +125,97 @@ test('the /limits pane draws on every surface', async ($, on) => {
     expect(await ui.find({ type: 'Text', text: /24% used/ })).toBeDefined()
     await ui.unmount()
   }
+})
+
+test('forecast, context, reply cost and the last days are drawn', async ($, on) => {
+  const now = Date.now()
+  const reset = { fiveReset: now + 2 * HOUR, weekReset: now + 76 * HOUR }
+  const store: Record<string, unknown> = {
+    reading: { at: now, windows: plan(60, 41) },
+    history: [{ at: now - HOUR / 2, five: 30, week: 38, ...reset }, { at: now - 1000, five: 60, week: 41, ...reset }],
+  }
+  const live = plan(60, 41)
+  fakeEngine(on, live, [], [], store)
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', () => ({ text: '' }) as never)
+  await $.session.start(START)
+  await $.turn.start({ text: 'hi', turnId: 't1' } as never)
+  live.splice(0, live.length, ...plan(63, 42))
+  await $.turn.complete({ turnId: 't1', answer: '', durationMs: 1, isAborted: false, reason: 'answer' } as never)
+  await $.session.measure({ context: { tokens: 210_000, window: 1_000_000 }, rateLimits: plan(63, 42), changed: ['context', 'rateLimits'] } as never)
+  const ui = await $.ui.mount({ ...BAND, surface: 'vscode' })
+  expect(await ui.find({ type: 'Text', text: /runs out around/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Context 210k of 1M: try .compact/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Last reply \+3%/ })).toBeDefined()
+  await ui.unmount()
+  for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
+    const pane = await $.ui.mount({
+      plugin: 'usage-control', component: 'Pane', requestId: 'limits', surface,
+      props: { title: 'Plan limits', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} },
+    } as never)
+    expect(await pane.find({ type: 'Text', text: /^Today$/ })).toBeDefined()
+    expect(await pane.find({ type: 'Text', text: /To last until the reset/ })).toBeDefined()
+    expect(await pane.find({ type: 'Text', text: /Last reply used 3%/ })).toBeDefined()
+    await pane.unmount()
+  }
+})
+
+const agent = { tool: 'Agent', description: 'x', prompt: 'x' } as never
+const toolOf = (e: unknown) => (e as { tool: string }).tool
+
+test('the guard asks once per turn near a limit; Skip refuses', async ($, on) => {
+  fakeEngine(on, plan(92, 41), [])
+  let asked = 0
+  let ran = 0
+  on('tool.call', (_, e) => {
+    if (toolOf(e) !== 'AskUserQuestion') {
+      ran += 1
+      return { result: {} } as never
+    }
+    asked += 1
+    const { questions } = e as unknown as { questions: { question: string }[] }
+    return { result: { questions, answers: { [questions[0]?.question ?? '']: 'Skip it' } } } as never
+  })
+  await $.session.start(START)
+  const first = await $.tool.call(agent)
+  await $.tool.call(agent)
+  expect(String((first as { deny?: string }).deny)).toContain('5-hour usage limit is at 92%')
+  expect(asked).toBe(1)
+  expect(ran).toBe(0)
+})
+
+test('the guard lets work run below the mark, and when nobody can answer', async ($, on) => {
+  fakeEngine(on, plan(50, 41), [])
+  let asked = 0
+  let ran = 0
+  on('tool.call', (_, e) => {
+    if (toolOf(e) === 'AskUserQuestion') {
+      asked += 1
+      return { deny: 'no one to ask' } as never
+    }
+    ran += 1
+    return { result: {} } as never
+  })
+  await $.session.start(START)
+  await $.tool.call(agent)
+  expect([asked, ran]).toEqual([0, 1])
+  await $.session.measure({ context: {}, rateLimits: plan(95, 41), changed: ['rateLimits'] } as never)
+  await $.tool.call(agent)
+  expect([asked, ran]).toEqual([1, 2])
+})
+
+test('a reset after the limit was nearly used is announced once', async ($, on) => {
+  const toasts: string[] = []
+  const sent: string[] = []
+  const store: Record<string, unknown> = { reading: { at: Date.now(), windows: [{ kind: 'five_hour', percentUsed: 100, resetsAt: at(-60_000) }] } }
+  fakeEngine(on, [], toasts, [], store)
+  on('ui.notify', (_, e) => {
+    sent.push(String((e as { text: unknown }).text))
+    return { value: { isSent: true, channel: 'client' } } as never
+  })
+  await $.session.start(START)
+  await $.session.start(START)
+  expect(toasts.length).toBe(1)
+  expect(sent.length).toBe(1)
+  expect(sent[0]).toContain('has reset')
 })

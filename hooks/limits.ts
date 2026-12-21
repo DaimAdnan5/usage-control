@@ -85,3 +85,8 @@ export function summary(limits: readonly Limit[]): string {
 export function warnPercent(v: unknown): number {
   return typeof v === 'number' && v > 0 && v <= 100 ? v : 80
 }
+
+/** An option that is zero or more, else its default. */
+export function numberOr(v: unknown, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fallback
+}

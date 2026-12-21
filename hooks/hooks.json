@@ -1,5 +1,5 @@
 {
-  "description": "Plan-limit meter: session.measure delivers the 5-hour and weekly limits; ui.render draws the AbovePrompt band and the /limits pane",
+  "description": "Plan-limit meter: session.measure delivers the limits; ui.render draws the AbovePrompt band and the /limits pane; tool.call asks before subagents near a limit",
   "modules": [
     "./usage-control.tsx"
   ]
