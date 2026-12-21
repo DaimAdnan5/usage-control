@@ -121,8 +121,8 @@ test('the /limits pane draws on every surface', async ($, on) => {
       plugin: 'usage-control', component: 'Pane', requestId: 'limits', surface,
       props: { title: 'Plan limits', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} },
     } as never)
-    expect(await ui.find({ type: 'Text', text: /Weekly limit/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /24% used/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^Weekly$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^24%$/ })).toBeDefined()
     await ui.unmount()
   }
 })
@@ -144,9 +144,10 @@ test('forecast, context, reply cost and the last days are drawn', async ($, on) 
   await $.turn.complete({ turnId: 't1', answer: '', durationMs: 1, isAborted: false, reason: 'answer' } as never)
   await $.session.measure({ context: { tokens: 210_000, window: 1_000_000 }, rateLimits: plan(63, 42), changed: ['context', 'rateLimits'] } as never)
   const ui = await $.ui.mount({ ...BAND, surface: 'vscode' })
-  expect(await ui.find({ type: 'Text', text: /runs out around/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /Context 210k of 1M: try .compact/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /Last reply \+3%/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^runs out ~\d+:\d\d[ap]m$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^210k$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /try .compact/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Last reply/ })).toBeUndefined()
   await ui.unmount()
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
     const pane = await $.ui.mount({
@@ -154,8 +155,8 @@ test('forecast, context, reply cost and the last days are drawn', async ($, on) 
       props: { title: 'Plan limits', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} },
     } as never)
     expect(await pane.find({ type: 'Text', text: /^Today$/ })).toBeDefined()
-    expect(await pane.find({ type: 'Text', text: /To last until the reset/ })).toBeDefined()
-    expect(await pane.find({ type: 'Text', text: /Last reply used 3%/ })).toBeDefined()
+    expect(await pane.find({ type: 'Text', text: /today's budget \d+%/ })).toBeDefined()
+    expect(await pane.find({ type: 'Text', text: /Last reply 3% of 5-hour/ })).toBeDefined()
     await pane.unmount()
   }
 })

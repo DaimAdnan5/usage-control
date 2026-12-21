@@ -14,7 +14,7 @@ import type { EngineInterface, Register, SessionContextUsage, SessionPromptCache
 import { addSample, asHistory, costBetween, dailyBudget, dailyUse, fmtDay, fmtPoints, fmtTime, fmtTokens, isLargeContext, isSameWindow, runsOutAt, sampleOf } from './history.ts'
 import type { Sample } from './history.ts'
 import { ageNote, asReading, CRITICAL, crossed, fmtLeft, levelColor, limitsOf, numberOr, summary, warnPercent, WINDOWS } from './limits.ts'
-import type { Limit, Reading } from './limits.ts'
+import type { LevelColor, Limit, Reading } from './limits.ts'
 
 const PANE = 'limits'
 const COMMAND = 'limits'
@@ -104,15 +104,14 @@ export const register: Register = (on, options) => {
 
   const forecast = (now: number) => {
     const at = runsOutAt(history, now)
-    return at === undefined ? undefined : `At this pace, 5-hour runs out around ${fmtTime(at)}`
+    return at === undefined ? undefined : `runs out ~${fmtTime(at)}`
   }
   const isContextLarge = () =>
     context?.tokens !== undefined && isLargeContext(context.tokens, (context.tokens / context.window) * 100, contextWarn)
-  const contextText = () => {
-    if (context?.tokens === undefined) return undefined
-    const size = `Context ${fmtTokens(context.tokens)} of ${fmtTokens(context.window)}`
-    return isContextLarge() ? `${size}: try /compact, or /clear for a new task` : size
-  }
+  const chatOf = () =>
+    context?.tokens === undefined
+      ? undefined
+      : { tokens: context.tokens, window: context.window, percent: (context.tokens / context.window) * 100, isLarge: isContextLarge() }
   const cacheText = (now: number) => {
     const left = (cache?.expiresAt ?? 0) - now
     return left > 0 ? `Cache ${fmtLeft(left)}` : undefined
@@ -225,25 +224,29 @@ export const register: Register = (on, options) => {
     const { Box, Text } = $.ui.resolve(e)
     const isTerminal = e.surface === 'terminal'
     const columns = e.viewport?.columns ?? 100
-    const barWidth = columns >= 90 ? 12 : 6
-    const isWide = columns >= 60
+    // three meters on one line: full, then short reset times, then none
+    const isRoomy = columns >= 120
+    const hasTimes = columns >= 75
+    const height = isTerminal ? 1 : 0.3
+    const meter = (key: string, label: string, percent: number, color: LevelColor, value: string, note?: string, isAlert = false) => (
+      <Box key={key} flexDirection="row" columnGap={1} alignItems="center" flexShrink={0}>
+        <Text dimColor>{label}</Text>
+        <Box width={isRoomy ? 12 : 6} height={height} backgroundColor={isTerminal ? 'userMessageBackground' : 'promptBorder'}>
+          <Box width={`${Math.round(Math.min(100, percent))}%`} height={height} backgroundColor={color} />
+        </Box>
+        <Text bold color={color}>{value}</Text>
+        {note ? <Text color={isAlert ? 'yellow' : undefined} dimColor={!isAlert}>{note}</Text> : null}
+      </Box>
+    )
+    const soon = forecast(now)
     const row = (l: Limit) => {
       const color = levelColor(l.percent, warn)
-      return (
-        <Box key={l.kind} flexDirection="row" columnGap={1} alignItems="center">
-          <Text dimColor>{l.label}</Text>
-          <Box width={barWidth} height={isTerminal ? 1 : 0.3} backgroundColor={isTerminal ? 'userMessageBackground' : 'promptBorder'}>
-            <Box width={`${Math.min(100, l.percent)}%`} height={isTerminal ? 1 : 0.3} backgroundColor={color} />
-          </Box>
-          <Text bold color={color}>{`${l.percent}%`}</Text>
-          {isWide && l.leftMs !== undefined ? <Text dimColor>{`resets in ${fmtLeft(l.leftMs)}`}</Text> : null}
-        </Box>
-      )
+      // running out first matters more than the reset, so it takes its place
+      if (l.kind === 'five_hour' && soon) return meter(l.kind, l.label, l.percent, color, `${l.percent}%`, soon, true)
+      const left = l.leftMs !== undefined && hasTimes ? fmtLeft(l.leftMs) : undefined
+      return meter(l.kind, l.label, l.percent, color, `${l.percent}%`, left && isRoomy ? `resets in ${left}` : left)
     }
-    const soon = forecast(now)
-    const chat = contextText()
-    const isLarge = isContextLarge()
-    const cost = lastCost !== undefined && lastCost >= 1 ? `Last reply +${fmtPoints(lastCost)} of 5-hour` : undefined
+    const chat = chatOf()
     const cached = showCache ? cacheText(now) : undefined
     // whatever the plugins beneath draw stays, under these lines
     const below = await next(e)
@@ -251,16 +254,10 @@ export const register: Register = (on, options) => {
       <Box flexDirection="column">
         <Box flexDirection="row" flexWrap="wrap" columnGap={3}>
           {limits.length > 0 ? limits.map(row) : <Text dimColor>{`${WINDOWS.map(([, label]) => `${label} --%`).join('   ')}   waiting for usage`}</Text>}
-          {isWide && note ? <Text dimColor>{note}</Text> : null}
+          {chat ? meter('context', 'Context', chat.percent, chat.isLarge ? 'yellow' : 'green', fmtTokens(chat.tokens), chat.isLarge ? 'try /compact' : undefined, true) : null}
+          {cached ? <Text dimColor>{cached}</Text> : null}
+          {note ? <Text dimColor>{note}</Text> : null}
         </Box>
-        {soon || chat || cost || cached ? (
-          <Box flexDirection="row" flexWrap="wrap" columnGap={3}>
-            {soon ? <Text color="yellow">{soon}</Text> : null}
-            {chat ? <Text color={isLarge ? 'yellow' : undefined} dimColor={!isLarge}>{chat}</Text> : null}
-            {cost ? <Text dimColor>{cost}</Text> : null}
-            {cached ? <Text dimColor>{cached}</Text> : null}
-          </Box>
-        ) : null}
         {below}
       </Box>
     )
@@ -279,52 +276,58 @@ export const register: Register = (on, options) => {
     const week = limits.find(l => l.kind === 'seven_day')
     const budget =
       today?.used !== undefined && week?.leftMs !== undefined ? dailyBudget(week.percent, today.used, now + week.leftMs, today.start) : undefined
-    const most = Math.max(1, ...days.map(d => d.used ?? 0))
-    const chat = contextText()
-    const cached = cacheText(now)
+    // the budget is on the scale too, so a light day never fills its bar
+    const scale = Math.max(1, budget ?? 0, ...days.map(d => d.used ?? 0))
+    const chat = chatOf()
+    const footer = [
+      lastCost === undefined ? undefined : `Last reply ${fmtPoints(lastCost)} of 5-hour`,
+      cacheText(now),
+      note,
+    ].filter(x => x !== undefined)
     const bar = (percent: number, color: 'green' | 'yellow' | 'red' | 'cyan') => (
       <Box flexGrow={1} height={isTerminal ? 1 : 0.3} backgroundColor={isTerminal ? 'userMessageBackground' : 'promptBorder'}>
         <Box width={`${Math.round(Math.min(100, percent))}%`} height={isTerminal ? 1 : 0.3} backgroundColor={color} />
+      </Box>
+    )
+    const section = (key: string, label: string, value: string, percent: number, color: LevelColor, detail?: string, isAlert = false) => (
+      <Box key={key} flexDirection="column">
+        <Box flexDirection="row" justifyContent="space-between">
+          <Text bold>{label}</Text>
+          <Text bold color={color}>{value}</Text>
+        </Box>
+        <Box flexDirection="row">{bar(percent, color)}</Box>
+        {detail ? <Text color={isAlert ? 'yellow' : undefined} dimColor={!isAlert}>{detail}</Text> : null}
       </Box>
     )
     return (
       <Box flexDirection="column" rowGap={1}>
         {limits.length === 0 ? <Text dimColor>{summary(limits)}</Text> : null}
         {limits.map(l => {
-          const color = levelColor(l.percent, warn)
-          return (
-            <Box key={l.kind} flexDirection="column">
-              <Box flexDirection="row" justifyContent="space-between">
-                <Text bold>{`${l.label} limit`}</Text>
-                <Text bold color={color}>{`${l.percent}% used`}</Text>
-              </Box>
-              <Box flexDirection="row">{bar(l.percent, color)}</Box>
-              {l.leftMs !== undefined ? <Text dimColor>{`Resets in ${fmtLeft(l.leftMs)}`}</Text> : null}
-              {l.kind === 'five_hour' && soon ? <Text color="yellow">{soon}</Text> : null}
-            </Box>
-          )
+          const isShort = l.kind === 'five_hour' && soon !== undefined
+          const reset = l.leftMs === undefined ? undefined : `resets in ${fmtLeft(l.leftMs)}`
+          const detail = isShort ? [soon, reset].filter(Boolean).join(', ') : reset
+          return section(l.kind, l.label, `${l.percent}%`, l.percent, levelColor(l.percent, warn), detail, isShort)
         })}
-        {note ? <Text dimColor>{note}</Text> : null}
+        {chat
+          ? section('context', 'Context', `${fmtTokens(chat.tokens)} of ${fmtTokens(chat.window)}`, chat.percent, chat.isLarge ? 'yellow' : 'green',
+              chat.isLarge ? 'large chat: /compact, or /clear for a new task' : undefined, true)
+          : null}
         {history.length > 0 ? (
           <Box key="days" flexDirection="column">
-            <Text bold>Weekly limit used per day</Text>
-            {days.map(d => (
+            <Box flexDirection="row" justifyContent="space-between">
+              <Text bold>Weekly use by day</Text>
+              {budget !== undefined ? <Text dimColor>{`today's budget ${fmtPoints(budget)}`}</Text> : null}
+            </Box>
+            {days.filter(d => d.used !== undefined).map(d => (
               <Box key={String(d.start)} flexDirection="row" columnGap={1} alignItems="center">
-                <Box width={6} flexShrink={0}><Text dimColor={d !== today}>{d === today ? 'Today' : fmtDay(d.start)}</Text></Box>
-                {bar(((d.used ?? 0) / most) * 100, 'cyan')}
-                <Box width={9} flexShrink={0} justifyContent="flex-end"><Text dimColor={d !== today}>{d.used === undefined ? 'no data' : fmtPoints(d.used)}</Text></Box>
+                <Box width={6} flexShrink={0}><Text bold={d === today} dimColor={d !== today}>{d === today ? 'Today' : fmtDay(d.start)}</Text></Box>
+                {bar(((d.used ?? 0) / scale) * 100, d === today && budget !== undefined && (d.used ?? 0) > budget ? 'yellow' : 'cyan')}
+                <Box width={8} flexShrink={0} justifyContent="flex-end"><Text bold={d === today} dimColor={d !== today}>{fmtPoints(d.used ?? 0)}</Text></Box>
               </Box>
             ))}
-            {budget !== undefined ? <Text dimColor>{`To last until the reset, use up to ${fmtPoints(budget)} today`}</Text> : null}
           </Box>
         ) : null}
-        {chat || lastCost !== undefined || cached ? (
-          <Box key="session" flexDirection="column">
-            {chat ? <Text color={isContextLarge() ? 'yellow' : undefined}>{chat}</Text> : null}
-            {lastCost !== undefined ? <Text dimColor>{`Last reply used ${fmtPoints(lastCost)} of the 5-hour limit`}</Text> : null}
-            {cached ? <Text dimColor>{`${cached} until this chat costs more to resume`}</Text> : null}
-          </Box>
-        ) : null}
+        {footer.length > 0 ? <Text dimColor>{footer.join(' · ')}</Text> : null}
         <Button key="close" label="Close" onPress={() => $.ui.close({ id: PANE })} />
       </Box>
     )

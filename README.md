@@ -3,14 +3,12 @@
 Shows how much of your Claude plan's limits is used, live, above the Claude Code prompt:
 
 ```
-5-hour ███░░░░░░░░░ 24% resets in 2h 00m   Weekly █████░░░░░░░ 41% resets in 3d 4h
-At this pace, 5-hour runs out around 4:20pm   Context 120k of 1M
+5-hour ███░░░░░░░░░ 24% resets in 2h 00m   Weekly █████░░░░░░░ 41% resets in 3d 4h   Context █░░░░░░░░░░░ 120k
 ```
 
 - **Limits:** bars turn yellow at 80% and red at 95%, with a toast at each.
-- **Forecast:** appears when the last hour's pace would use up the 5-hour limit before it resets.
+- **Forecast:** when the last hour's pace would use up the 5-hour limit before it resets, `runs out ~4:20pm` replaces the reset time.
 - **Context:** how large the current chat is, with a nudge to `/compact` or `/clear` when it is big.
-- **Reply cost:** shown when a reply used 1% or more of the 5-hour limit.
 - **Reset alert:** a notification when the 5-hour limit resets, if you had used at least 95% of it. Needs a session open.
 - **Limit guard:** from 90% used, Claude asks you before starting subagents, once per turn. If the question is dismissed or cannot be shown, the work goes ahead.
 
@@ -33,7 +31,7 @@ Then start a new session, or reload the window in VS Code. Needs a Claude subscr
 
 ## Use
 
-The row is always there. A new session starts with the last reading (marked "as of ... ago" when it is over ten minutes old) and updates with each reply; before the very first reading it shows `--%`. `/limits` opens a larger view with use per day for the last 7 days, a daily budget and the prompt cache countdown; `/limits stop` closes it.
+The row is always there. A new session starts with the last reading (marked "as of ... ago" when it is over ten minutes old) and updates with each reply; before the very first reading it shows `--%`. `/limits` opens a larger view with use per day for the last 7 days, a daily budget, the last reply's cost and the prompt cache countdown; `/limits stop` closes it.
 
 The figures come from Claude Code itself. Open sessions on the same machine share the newest reading within 30 seconds; use on another device appears after the next reply here. Claude has no calendar-day limit; the short window is 5 hours. An API key or cloud provider reports no limits, so the row stays at `--%`; set `band` to false to hide it. The plugin makes no network requests; it keeps the last reading and eight days of percentages in its own Claude Code store.
 
