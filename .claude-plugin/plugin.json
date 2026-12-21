@@ -1,7 +1,7 @@
 {
   "name": "usage-control",
   "displayName": "Usage-Control",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Live 5-hour and weekly Claude plan limits above the prompt, with a run-out forecast, context meter and reset alert. /limits adds use per day and a daily budget. Asks before starting subagents near a limit. Adapted from prompt-cache-control (claude-code-templates).",
   "author": {
     "name": "DaimAdnan5",
@@ -50,7 +50,7 @@
     "contextWarnTokens": {
       "type": "number",
       "title": "Large chat (tokens)",
-      "description": "Chat size at which the row suggests /compact or /clear (also at 75% of the model window)",
+      "description": "Chat size at which Context turns yellow (also at 75% of the model window)",
       "default": 200000
     },
     "resetAlert": {

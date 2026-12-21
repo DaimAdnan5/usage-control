@@ -254,7 +254,7 @@ export const register: Register = (on, options) => {
       <Box flexDirection="column">
         <Box flexDirection="row" flexWrap="wrap" columnGap={3}>
           {limits.length > 0 ? limits.map(row) : <Text dimColor>{`${WINDOWS.map(([, label]) => `${label} --%`).join('   ')}   waiting for usage`}</Text>}
-          {chat ? meter('context', 'Context', chat.percent, chat.isLarge ? 'yellow' : 'green', fmtTokens(chat.tokens), chat.isLarge ? 'try /compact' : undefined, true) : null}
+          {chat ? meter('context', 'Context', chat.percent, chat.isLarge ? 'yellow' : 'green', `${fmtTokens(chat.tokens)} (${Math.round(chat.percent)}%)`) : null}
           {cached ? <Text dimColor>{cached}</Text> : null}
           {note ? <Text dimColor>{note}</Text> : null}
         </Box>
@@ -309,8 +309,7 @@ export const register: Register = (on, options) => {
           return section(l.kind, l.label, `${l.percent}%`, l.percent, levelColor(l.percent, warn), detail, isShort)
         })}
         {chat
-          ? section('context', 'Context', `${fmtTokens(chat.tokens)} of ${fmtTokens(chat.window)}`, chat.percent, chat.isLarge ? 'yellow' : 'green',
-              chat.isLarge ? 'large chat: /compact, or /clear for a new task' : undefined, true)
+          ? section('context', 'Context', `${fmtTokens(chat.tokens)} of ${fmtTokens(chat.window)} (${Math.round(chat.percent)}%)`, chat.percent, chat.isLarge ? 'yellow' : 'green')
           : null}
         {history.length > 0 ? (
           <Box key="days" flexDirection="column">

@@ -3,12 +3,12 @@
 Shows how much of your Claude plan's limits is used, live, above the Claude Code prompt:
 
 ```
-5-hour ███░░░░░░░░░ 24% resets in 2h 00m   Weekly █████░░░░░░░ 41% resets in 3d 4h   Context █░░░░░░░░░░░ 120k
+5-hour ███░░░░░░░░░ 24% resets in 2h 00m   Weekly █████░░░░░░░ 41% resets in 3d 4h   Context █░░░░░░░░░░░ 120k (12%)
 ```
 
 - **Limits:** bars turn yellow at 80% and red at 95%, with a toast at each.
 - **Forecast:** when the last hour's pace would use up the 5-hour limit before it resets, `runs out ~4:20pm` replaces the reset time.
-- **Context:** how large the current chat is, with a nudge to `/compact` or `/clear` when it is big.
+- **Context:** how large the current chat is, in tokens and as a share of the model's window. Turns yellow when it is big.
 - **Reset alert:** a notification when the 5-hour limit resets, if you had used at least 95% of it. Needs a session open.
 - **Limit guard:** from 90% used, Claude asks you before starting subagents, once per turn. If the question is dismissed or cannot be shown, the work goes ahead.
 
@@ -52,7 +52,7 @@ Set in `~/.claude/settings.json`:
 | `status` | false | Entry under the prompt |
 | `toast` | true | Toasts at the two thresholds |
 | `guardPercent` | 90 | Percent at which Claude asks before starting subagents; 0 turns it off |
-| `contextWarnTokens` | 200000 | Chat size that suggests `/compact` or `/clear` |
+| `contextWarnTokens` | 200000 | Chat size at which Context turns yellow (also at 75% of the window) |
 | `resetAlert` | true | Notify when a nearly used 5-hour limit resets |
 | `cacheTimer` | false | Show the prompt cache countdown in the row |
 
