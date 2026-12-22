@@ -14,20 +14,26 @@ Shows how much of your Claude plan's limits is used, live, above the Claude Code
 
 ## Install
 
-From a shell:
+One command, the same on macOS, Windows and Linux. Run it in any terminal, including the one inside VS Code:
 
 ```sh
-claude plugin marketplace add DaimAdnan5/usage-control
-claude plugin install usage-control@usage-control
+npx -y @anthropic-ai/claude-code plugin install usage-control --marketplace DaimAdnan5/usage-control
 ```
 
-Or at the prompt of a Claude Code terminal session:
+It needs [Node.js](https://nodejs.org) and Git. If you already have the `claude` command, this shorter form does the same without Node.js:
 
-```
-/plugin install usage-control --marketplace DaimAdnan5/usage-control
+```sh
+claude plugin install usage-control --marketplace DaimAdnan5/usage-control
 ```
 
-Then start a new session, or reload the window in VS Code. Needs a Claude subscription and a recent Claude Code (tested on 2.1.335).
+Then start a new session, or type `/reload-plugins` in an open one. It is on in every project from then on, in the terminal and in VS Code. You need a Claude subscription and a recent Claude Code (tested on 2.1.335 and later).
+
+To update, run both, then reload:
+
+```sh
+claude plugin marketplace update usage-control
+claude plugin update usage-control@usage-control
+```
 
 ## Use
 

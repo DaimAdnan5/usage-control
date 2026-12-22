@@ -1,0 +1,34 @@
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g @anthropic-ai/claude-code
+      - run: claude --version
+      - run: claude plugin validate .
+      - run: claude plugin test .
+      - name: Install the published plugin with the README's command
+        if: github.event_name != 'pull_request'
+        run: |
+          npx -y @anthropic-ai/claude-code plugin install usage-control --marketplace DaimAdnan5/usage-control
+          claude plugin list | tee list.txt
+          grep -A4 'usage-control@usage-control' list.txt | grep -q enabled
