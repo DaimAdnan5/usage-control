@@ -1,13 +1,13 @@
 {
   "name": "usage-control",
   "displayName": "Usage-Control",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Live 5-hour and weekly Claude plan limits above the prompt, with a run-out forecast, context meter and reset alert. /limits adds use per day and a daily budget. Asks before starting subagents near a limit. Adapted from prompt-cache-control (claude-code-templates).",
   "author": {
-    "name": "DaimAdnan5",
-    "url": "https://github.com/DaimAdnan5"
+    "name": "hkstechlabs",
+    "url": "https://github.com/hkstechlabs"
   },
-  "repository": "https://github.com/DaimAdnan5/usage-control",
+  "repository": "https://github.com/hkstechlabs/usage-control",
   "license": "MIT",
   "keywords": [
     "mod",
