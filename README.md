@@ -62,6 +62,4 @@ Set in `~/.claude/settings.json`:
 | `resetAlert` | true | Notify when a nearly used 5-hour limit resets |
 | `cacheTimer` | false | Show the prompt cache countdown in the row |
 
-## Credits
-
-Adapted from `prompt-cache-control` in [claude-code-templates](https://github.com/davila7/claude-code-templates). MIT licensed.
+MIT licensed.
